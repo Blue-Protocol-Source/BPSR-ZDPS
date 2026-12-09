@@ -99,6 +99,11 @@ namespace BPSR_ZDPS
                         {
                             Cache = erroredState;
                         }
+
+                        if (Cache != null)
+                        {
+                            Cache = PlayersOnly(Cache);
+                        }
                     }
                 }
             }
@@ -119,12 +124,12 @@ namespace BPSR_ZDPS
                 IsWritingFile = true;
                 try
                 {
-                    using (FileStream fs = new FileStream(FilePath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read))
+                    using (FileStream fs = new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.Read))
                     {
                         using (StreamWriter file = new StreamWriter(fs))
                         {
                             JsonSerializer serializer = new();
-                            serializer.Serialize(file, Cache);
+                            serializer.Serialize(file, PlayersOnly(Cache));
                         }
                     }
                 }
@@ -163,12 +168,12 @@ namespace BPSR_ZDPS
                 }
                 SaveCTS.TryReset();
 
-                using (FileStream fs = new FileStream(FilePath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read))
+                using (FileStream fs = new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.Read))
                 {
                     using (StreamWriter file = new StreamWriter(fs))
                     {
                         JsonSerializer serializer = new();
-                        serializer.Serialize(file, Cache);
+                        serializer.Serialize(file, PlayersOnly(Cache));
                     }
                 }
             }
@@ -176,6 +181,16 @@ namespace BPSR_ZDPS
             {
                 Serilog.Log.Error($"Error writing EntityCache file:\n{ex.Message}\nStack Trace:\n{ex.StackTrace}");
             }
+        }
+
+        // Only players are carried over to the next session. Other entities (monsters, bullets, ...) get a new UUID on every spawn,
+        // so keeping them grows the file without bound (tens of millions of lines) and makes startup and exit slow
+        private static EntityCacheFile PlayersOnly(EntityCacheFile source)
+        {
+            return new EntityCacheFile()
+            {
+                Lines = new(source.Lines.Where(x => Utils.UuidToEntityType(x.Key) == (long)Zproto.EEntityType.EntChar))
+            };
         }
 
         public void PortToDB()
